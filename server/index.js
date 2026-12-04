@@ -26,8 +26,30 @@ import { buscarTitulos } from "./catalogo.js";
 import { programarLimpieza } from "./limpieza.js";
 
 const app = express();
+const origenesPermitidos = new Set(
+    (process.env.CLIENT_ORIGINS ?? '')
+        .split(',')
+        .map((origen) => origen.trim())
+        .filter(Boolean)
+);
+
+app.use((req, res, next) => {
+    const origen = req.get('Origin');
+    if (!origen || origenesPermitidos.size === 0) return next();
+    if (!origenesPermitidos.has(origen)) {
+        return res.status(403).json({ error: 'Origen no autorizado' });
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', origen);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+});
+
 app.use(express.json());
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.get('/api/salud', (req, res) => {
     res.json({ok: true});
@@ -270,7 +292,7 @@ app.get('/api/partidas/:codigo/resultado', autenticar, async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Servidor escuchando en http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor escuchando en el puerto ${PORT}`);
     programarLimpieza();
 });

@@ -1,12 +1,14 @@
 import { obtenerSesion } from './sesion.js';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 async function peticion(metodo, ruta, cuerpo) {
   const sesion = obtenerSesion();
   const cabeceras = {};
   if (cuerpo) cabeceras['Content-Type'] = 'application/json';
   if (sesion) cabeceras.Authorization = `Bearer ${sesion.token}`;
 
-  const respuesta = await fetch(`/api${ruta}`, {
+  const respuesta = await fetch(`${API_BASE_URL}/api${ruta}`, {
     method: metodo,
     headers: cabeceras,
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
