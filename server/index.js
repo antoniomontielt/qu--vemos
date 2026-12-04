@@ -70,6 +70,20 @@ app.get('/api/plataformas', async (req, res) => {
     const tipo = req.query.tipo === 'tv' ? 'tv' : 'movie';
     try {
         const datos = await tmdbGet(`/watch/providers/${tipo}`, {watch_region: 'ES'});
+        const diagnostico = {
+            tipo,
+            region: 'ES',
+            cantidad: datos.results.length,
+            commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
+        };
+        if (datos.results.length === 0) {
+            console.warn('[TMDB] Respuesta sin plataformas', {
+                ...diagnostico,
+                respuestaTMDB: datos,
+            });
+        } else {
+            console.info('[TMDB] Plataformas obtenidas', diagnostico);
+        }
         const plataformas = datos.results.map((p) => ({
             id: p.provider_id,
             nombre: p.provider_name,
