@@ -219,7 +219,9 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       ['Géneros incluidos', preferencias.generos.map((id) => nombres.generos[id] ?? `Género ${id}`)],
       ['Géneros excluidos', preferencias.generosExcluidos.map((id) => nombres.generos[id] ?? `Género ${id}`)],
       ['Duración', [duracion]],
-      ['Plataformas', preferencias.plataformas.map((id) => nombres.plataformas[id] ?? `Plataforma ${id}`)],
+      ['Plataformas', preferencias.plataformas.length > 0
+        ? preferencias.plataformas.map((id) => nombres.plataformas[id] ?? `Plataforma ${id}`)
+        : ['Sin filtro']],
     ];
 
     const lista = document.createElement('dl');
@@ -263,7 +265,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       || (paso === 0 && !preferencias.tipo)
       || (paso === 1 && preferencias.generos.length === 0)
       || (paso === 3 && preferencias.duracionMax === null)
-      || (paso === 4 && preferencias.plataformas.length === 0);
+      || (paso === 4 && opcionesPlataformas.length > 0 && preferencias.plataformas.length === 0);
     if (guardando) continuar.textContent = 'Guardando preferencias…';
     else if (cargando) continuar.textContent = 'Cargando opciones…';
     else if (paso === PASOS.length - 1) {
@@ -416,6 +418,12 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     const descripcion = document.createElement('p');
     descripcion.className = 'detalle';
     descripcion.textContent = 'Seleccionad las plataformas a las que tenéis acceso.';
+    if (opcionesPlataformas.length === 0) {
+      descripcion.textContent = 'TMDB no devuelve plataformas disponibles para este contenido en España. La búsqueda continuará sin filtro de plataforma.';
+      contenido.replaceChildren(titulo, descripcion);
+      ayuda.textContent = 'Podéis continuar sin seleccionar plataformas.';
+      return;
+    }
     const buscador = document.createElement('input');
     buscador.type = 'search';
     buscador.className = 'buscar-plataforma';
@@ -473,9 +481,6 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       if (opcionesGeneros.length === 0) {
         throw new Error('No se encontraron géneros para este tipo de contenido.');
       }
-      if (opcionesPlataformas.length === 0) {
-        throw new Error('No se encontraron plataformas disponibles para este tipo de contenido.');
-      }
       tipoOpcionesCargadas = preferencias.tipo;
       const idsGeneros = new Set(opcionesGeneros.map((genero) => genero.id));
       const idsPlataformas = new Set(opcionesPlataformas.map((plataforma) => plataforma.id));
@@ -521,7 +526,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       mensajeError = 'Seleccionad una duración para continuar.';
       dibujarPaso();
       return;
-    } else if (paso === 4 && preferencias.plataformas.length === 0) {
+    } else if (paso === 4 && opcionesPlataformas.length > 0 && preferencias.plataformas.length === 0) {
       mensajeError = 'Seleccionad al menos una plataforma para continuar.';
       dibujarPaso();
       return;

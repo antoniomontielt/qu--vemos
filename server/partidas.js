@@ -83,8 +83,8 @@ export function validarPreferencias(datos) {
         return 'La duración máxima no es válida';
     }
 
-    if (!Array.isArray(plataformas) || plataformas.length === 0 || !plataformas.every(Number.isInteger)){
-        return 'Elige al menos una plataforma';
+    if (!Array.isArray(plataformas) || !plataformas.every(Number.isInteger)) {
+        return 'Las plataformas no son válidas';
     }
     return null;
 }
@@ -196,9 +196,17 @@ export function combinarPreferencias (a,b) {
     const generos = a.generos
       .filter((g) => b.generos.includes(g))
       .filter((g) => !generosExcluidos.includes(g));
-    const plataformas = a.plataformas.filter((p) => b.plataformas.includes(p));
+    const plataformasA = a.plataformas ?? [];
+    const plataformasB = b.plataformas ?? [];
+    const plataformas = plataformasA.length === 0
+      ? [...plataformasB]
+      : plataformasB.length === 0
+        ? [...plataformasA]
+        : plataformasA.filter((p) => plataformasB.includes(p));
     if(generos.length === 0) conflictos.push('generos');
-    if(plataformas.length === 0) conflictos.push('plataformas');
+    if (plataformasA.length > 0 && plataformasB.length > 0 && plataformas.length === 0) {
+      conflictos.push('plataformas');
+    }
     if (conflictos.length > 0) return { conflictos };
 
     return {
@@ -285,7 +293,6 @@ export async function intentarIniciar(partidaId) {
 
 export const VOTOS_VALIDOS = ['no', 'like', 'seen', 'super'];
 
-const MATCHES_OBJETIVO = 5;
 const MATCHES_MINIMOS = 3;
 const POSITIVOS = ['like', 'super', 'seen'];
 
@@ -351,26 +358,7 @@ export async function comprobarRonda1(partidaId) {
     [partidaId]
   );
 
-  const porTarjeta = new Map();
-  for (const v of votos) {
-    if (!porTarjeta.has(v.tarjeta_id)) porTarjeta.set(v.tarjeta_id, []);
-    porTarjeta.get(v.tarjeta_id).push(v.tipo);
-  }
-
-  let matches = 0;
-  let resueltas = 0;
-  for (const tipos of porTarjeta.values()) {
-    if (tipos.length < 2) continue;
-    resueltas++;
-    if (esMatch(tipos[0], tipos[1])) matches++;
-  }
-
-  let nuevoEstado = null;
-  if (matches >= MATCHES_OBJETIVO) {
-    nuevoEstado = 'ronda2';
-  } else if (resueltas === total) {
-    nuevoEstado = matches >= MATCHES_MINIMOS ? 'ronda2' : 'ronda1_ampliar';
-  }
+  const nuevoEstado = estadoTrasRonda1(total, votos);
 
   if (nuevoEstado) {
     await pool.query(
@@ -381,6 +369,19 @@ export async function comprobarRonda1(partidaId) {
 
   const [filasEstado] = await pool.query('SELECT estado FROM partidas WHERE id = ?', [partidaId]);
   return filasEstado[0].estado;
+}
+
+export function estadoTrasRonda1(totalTarjetas, votos) {
+  if (totalTarjetas === 0) return null;
+
+  const porTarjeta = agruparVotos(votos);
+  const resueltas = [...porTarjeta.values()].filter((tipos) => tipos.length >= 2).length;
+  if (resueltas !== totalTarjetas) return null;
+
+  const matches = [...porTarjeta.values()]
+    .filter((tipos) => tipos.length >= 2 && esMatch(tipos[0], tipos[1]))
+    .length;
+  return matches >= MATCHES_MINIMOS ? 'ronda2' : 'ronda1_ampliar';
 }
 
 function agruparVotos(votos) {

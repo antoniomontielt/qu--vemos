@@ -4,6 +4,7 @@ import {
   calcularFinalistas,
   calcularDesglosePuntos,
   combinarPreferencias,
+  estadoTrasRonda1,
   estadoTrasRonda2,
   normalizarPaginasUsadas,
   validarPreferencias,
@@ -48,6 +49,49 @@ test('elige el estado final según el número de finalistas', () => {
   assert.equal(estadoTrasRonda2([]), 'sin_finalistas');
   assert.equal(estadoTrasRonda2([10]), 'resultado');
   assert.equal(estadoTrasRonda2([10, 20]), 'ronda3');
+});
+
+test('no avanza a ronda 2 hasta que ambas personas votan todas las tarjetas', () => {
+  const votos = [];
+  for (let tarjetaId = 1; tarjetaId <= 5; tarjetaId++) {
+    votos.push(
+      { tarjeta_id: tarjetaId, tipo: 'like' },
+      { tarjeta_id: tarjetaId, tipo: 'like' }
+    );
+  }
+  votos.push({ tarjeta_id: 6, tipo: 'like' });
+
+  assert.equal(estadoTrasRonda1(6, votos), null);
+});
+
+test('avanza tras completar todos los votos si hay suficientes coincidencias', () => {
+  const votos = [];
+  for (let tarjetaId = 1; tarjetaId <= 3; tarjetaId++) {
+    votos.push(
+      { tarjeta_id: tarjetaId, tipo: 'like' },
+      { tarjeta_id: tarjetaId, tipo: 'like' }
+    );
+  }
+  for (let tarjetaId = 4; tarjetaId <= 5; tarjetaId++) {
+    votos.push(
+      { tarjeta_id: tarjetaId, tipo: 'no' },
+      { tarjeta_id: tarjetaId, tipo: 'no' }
+    );
+  }
+
+  assert.equal(estadoTrasRonda1(5, votos), 'ronda2');
+});
+
+test('solo amplía la ronda 1 después de resolver todas las tarjetas', () => {
+  const votos = [];
+  for (let tarjetaId = 1; tarjetaId <= 5; tarjetaId++) {
+    votos.push(
+      { tarjeta_id: tarjetaId, tipo: 'no' },
+      { tarjeta_id: tarjetaId, tipo: 'no' }
+    );
+  }
+
+  assert.equal(estadoTrasRonda1(5, votos), 'ronda1_ampliar');
 });
 
 test('continúa la ampliación después de las páginas iniciales', () => {
@@ -97,6 +141,16 @@ test('valida que un género no pueda incluirse y excluirse a la vez', () => {
   }), 'No puedes incluir y excluir el mismo género');
 });
 
+test('permite preferencias sin filtro de plataformas', () => {
+  assert.equal(validarPreferencias({
+    tipo: 'movie',
+    generos: [28],
+    generosExcluidos: [],
+    duracionMax: 120,
+    plataformas: [],
+  }), null);
+});
+
 test('combina los géneros excluidos de ambos jugadores', () => {
   const resultado = combinarPreferencias({
     tipo: 'movie',
@@ -119,6 +173,31 @@ test('combina los géneros excluidos de ambos jugadores', () => {
     duracionMax: 120,
     plataformas: [8],
   });
+});
+
+test('combina plataformas con la lista vacía como ausencia de filtro', () => {
+  const base = {
+    tipo: 'movie',
+    generos: [28],
+    generosExcluidos: [],
+    duracionMax: 150,
+  };
+
+  assert.deepEqual(combinarPreferencias({
+    ...base,
+    plataformas: [],
+  }, {
+    ...base,
+    plataformas: [],
+  }).filtros.plataformas, []);
+
+  assert.deepEqual(combinarPreferencias({
+    ...base,
+    plataformas: [],
+  }, {
+    ...base,
+    plataformas: [8],
+  }).filtros.plataformas, [8]);
 });
 
 test('pide ajustar preferencias si no quedan géneros compartidos elegibles', () => {
