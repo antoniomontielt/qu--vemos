@@ -24,7 +24,7 @@ import {
 import { autenticar } from './auth.js';
 import { buscarTitulos } from "./catalogo.js";
 import { programarLimpieza } from "./limpieza.js";
-import { filtrarProveedoresPorRegion } from './plataformas.js';
+import { filtrarProveedoresPorRegion, ordenarProveedoresPorRegion } from './plataformas.js';
 
 const app = express();
 const origenesPermitidos = new Set(
@@ -89,6 +89,7 @@ app.get('/api/plataformas', async (req, res) => {
                 commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
             });
         }
+        proveedores = ordenarProveedoresPorRegion(proveedores, 'ES');
         const plataformas = proveedores.map((p) => ({
             id: p.provider_id,
             nombre: p.provider_name,
