@@ -151,7 +151,7 @@ app.put('/api/partidas/:codigo/preferencias', autenticar, async (req, res) => {
     return res.status(409).json({ error: 'La partida ya ha empezado' });
   }
 
-  const problema = validarPreferencias(req.body);
+  const problema = validarPreferencias(req.body, req.jugador.numero);
   if (problema) {
     return res.status(400).json({ error: problema });
   }

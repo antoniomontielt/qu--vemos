@@ -60,7 +60,7 @@ export async function unirsePartida(codigo) {
 
 const TIPOS_VALIDOS = [ 'movie', 'tv' ];
 
-export function validarPreferencias(datos) {
+export function validarPreferencias(datos, numeroJugador) {
     const { tipo, generos, generosExcluidos = [], duracionMax, plataformas } = datos ?? {};
 
     if (!TIPOS_VALIDOS.includes(tipo)) {
@@ -86,6 +86,9 @@ export function validarPreferencias(datos) {
     if (!Array.isArray(plataformas) || !plataformas.every(Number.isInteger)) {
         return 'Las plataformas no son válidas';
     }
+    if (numeroJugador !== undefined && numeroJugador !== 1 && plataformas.length > 0) {
+        return 'Solo el anfitrión puede seleccionar plataformas';
+    }
     return null;
 }
 
@@ -108,14 +111,19 @@ export async function obtenerEstado(jugador) {
 
   const yo = jugadores.find((j) => j.numero === jugador.numero);
   const otro = jugadores.find((j) => j.numero !== jugador.numero);
+  const anfitrion = jugadores.find((j) => j.numero === 1);
+  const invitado = jugadores.find((j) => j.numero === 2);
   const preferenciasYo = yo.preferencias ? JSON.parse(yo.preferencias) : null;
+  const preferenciasAnfitrion = anfitrion?.preferencias
+    ? JSON.parse(anfitrion.preferencias)
+    : null;
+  const preferenciasInvitado = invitado?.preferencias
+    ? JSON.parse(invitado.preferencias)
+    : null;
 
   let conflictos = [];
-  if (jugador.estado === 'sin_coincidencia' && yo.preferencias && otro?.preferencias) {
-    const resultado = combinarPreferencias(
-      preferenciasYo,
-      JSON.parse(otro.preferencias)
-    );
+  if (jugador.estado === 'sin_coincidencia' && preferenciasAnfitrion && preferenciasInvitado) {
+    const resultado = combinarPreferenciasPartida(preferenciasAnfitrion, preferenciasInvitado);
     conflictos = resultado.conflictos ?? [];
   }
 
@@ -157,6 +165,7 @@ export async function obtenerEstado(jugador) {
     estado: jugador.estado,
     conflictos,
     repescadas,
+    plataformasAnfitrion: preferenciasAnfitrion?.plataformas ?? null,
     totalTarjetas: ronda === 2 ? (await obtenerCandidatosRonda2(jugador.partida_id)).length : filasTotal[0].total,
     yo: {
       numero: jugador.numero,
@@ -220,6 +229,13 @@ export function combinarPreferencias (a,b) {
     };
 }
 
+export function combinarPreferenciasPartida(anfitrion, invitado) {
+    return combinarPreferencias(anfitrion, {
+        ...invitado,
+        plataformas: [],
+    });
+}
+
 function mezclar(lista) {
     const copia = [...lista];
     for (let i = copia.length - 1; i > 0; i--) {
@@ -238,7 +254,7 @@ export async function intentarIniciar(partidaId) {
     if (jugadores.length < 2 || jugadores.some((j) => j.preferencias === null)) return;
     
     const [a, b] = jugadores.map((j) => JSON.parse(j.preferencias));
-    const combinadas = combinarPreferencias(a, b);
+    const combinadas = combinarPreferenciasPartida(a, b);
 
     if (combinadas.conflictos) {
         await pool.query(
@@ -494,7 +510,7 @@ export async function ampliarRonda1(partidaId) {
       }
 
       const [a, b] = jugadores.map((jugador) => JSON.parse(jugador.preferencias));
-      const combinadas = combinarPreferencias(a, b);
+      const combinadas = combinarPreferenciasPartida(a, b);
       if (combinadas.conflictos) {
         throw new Error('Las preferencias guardadas ya no coinciden.');
       }

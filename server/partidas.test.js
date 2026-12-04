@@ -4,6 +4,7 @@ import {
   calcularFinalistas,
   calcularDesglosePuntos,
   combinarPreferencias,
+  combinarPreferenciasPartida,
   estadoTrasRonda1,
   estadoTrasRonda2,
   normalizarPaginasUsadas,
@@ -151,6 +152,23 @@ test('permite preferencias sin filtro de plataformas', () => {
   }), null);
 });
 
+test('solo el anfitrión puede seleccionar plataformas', () => {
+  const preferencias = {
+    tipo: 'movie',
+    generos: [28],
+    generosExcluidos: [],
+    duracionMax: 120,
+    plataformas: [8],
+  };
+
+  assert.equal(validarPreferencias(preferencias, 1), null);
+  assert.equal(validarPreferencias({ ...preferencias, plataformas: [] }, 2), null);
+  assert.equal(
+    validarPreferencias(preferencias, 2),
+    'Solo el anfitrión puede seleccionar plataformas',
+  );
+});
+
 test('combina los géneros excluidos de ambos jugadores', () => {
   const resultado = combinarPreferencias({
     tipo: 'movie',
@@ -198,6 +216,23 @@ test('combina plataformas con la lista vacía como ausencia de filtro', () => {
     ...base,
     plataformas: [8],
   }).filtros.plataformas, [8]);
+});
+
+test('usa las plataformas del anfitrión aunque el invitado conserve una selección anterior', () => {
+  const base = {
+    tipo: 'movie',
+    generos: [28],
+    generosExcluidos: [],
+    duracionMax: 150,
+  };
+
+  assert.deepEqual(combinarPreferenciasPartida({
+    ...base,
+    plataformas: [8, 9],
+  }, {
+    ...base,
+    plataformas: [10],
+  }).filtros.plataformas, [8, 9]);
 });
 
 test('pide ajustar preferencias si no quedan géneros compartidos elegibles', () => {

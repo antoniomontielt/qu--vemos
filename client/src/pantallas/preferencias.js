@@ -61,6 +61,8 @@ function preferenciasIniciales(estado, errorBorrador) {
 
 export function pantallaPreferencias(contenedor, estado, alCambiar) {
   const sesion = obtenerSesion();
+  const esAnfitrion = estado.yo.numero === 1;
+  const pasos = esAnfitrion ? PASOS : PASOS.filter((nombre) => nombre !== 'Plataformas');
   const borrador = obtenerBorradorPreferencias(sesion);
   if (borrador.error) {
     console.error('No se pudo recuperar el borrador de preferencias.', borrador.error);
@@ -70,6 +72,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     { ...estado, borradorPreferencias: borrador.preferencias },
     borrador.error
   );
+  if (!esAnfitrion) preferencias.plataformas = [];
   const nombres = {
     generos: [],
     generosExcluidos: [],
@@ -83,6 +86,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
   let busquedaPlataformas = '';
   let cargando = false;
   let guardando = false;
+  let sondeoPlataformas = null;
   let mensajeError = borrador.error
     ? 'No se pudieron recuperar los cambios guardados. Podéis volver a elegir las preferencias.'
     : '';
@@ -101,7 +105,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       <section class="asistente-preferencias" aria-labelledby="titulo-paso">
         <div class="progreso-preferencias">
           <p class="contador-paso" aria-live="polite"></p>
-          <progress max="6" value="1" aria-label="Progreso de preferencias"></progress>
+          <progress value="1" aria-label="Progreso de preferencias"></progress>
         </div>
         <div class="contenido-paso"></div>
         <p class="ayuda-preferencias"></p>
@@ -115,6 +119,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     </main>
   `;
 
+  const raizPreferencias = contenedor.querySelector('.asistente-preferencias');
   contenedor.querySelector('.codigo').textContent = estado.codigo;
   contenedor.querySelector('.acciones-codigo').replaceWith(crearAccionesCodigo(estado.codigo));
 
@@ -128,12 +133,60 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
   const contenido = contenedor.querySelector('.contenido-paso');
   const contadorPaso = contenedor.querySelector('.contador-paso');
   const progreso = contenedor.querySelector('.progreso-preferencias progress');
+  progreso.max = pasos.length;
   const ayuda = contenedor.querySelector('.ayuda-preferencias');
   const error = contenedor.querySelector('.error-preferencias');
   const controles = contenedor.querySelector('.controles-paso');
   const volver = contenedor.querySelector('.volver-paso');
   const cambiar = contenedor.querySelector('.cambiar-preferencias');
   const continuar = contenedor.querySelector('.continuar-paso');
+
+  function cancelarSondeoPlataformas() {
+    if (sondeoPlataformas !== null) {
+      clearTimeout(sondeoPlataformas);
+      sondeoPlataformas = null;
+    }
+  }
+
+  function sondearPlataformasAnfitrion() {
+    sondeoPlataformas = null;
+    if (esAnfitrion
+      || pasos[paso] !== 'Resumen'
+      || guardando
+      || Array.isArray(estado.plataformasAnfitrion)
+      || !contenedor.contains(raizPreferencias)) {
+      cancelarSondeoPlataformas();
+      return;
+    }
+
+    api.estado()
+      .then((estadoActual) => {
+        if (guardando
+          || pasos[paso] !== 'Resumen'
+          || !contenedor.contains(raizPreferencias)) return;
+        estado.plataformasAnfitrion = estadoActual.plataformasAnfitrion ?? null;
+        if (Array.isArray(estado.plataformasAnfitrion)) {
+          mensajeError = '';
+          dibujarPaso();
+        }
+      })
+      .catch((errorConsulta) => {
+        if (guardando
+          || pasos[paso] !== 'Resumen'
+          || !contenedor.contains(raizPreferencias)) return;
+        mensajeError = `No se pudo consultar la selección del anfitrión: ${errorConsulta.message}`;
+        dibujarPaso();
+      })
+      .finally(() => {
+        if (!esAnfitrion
+          && pasos[paso] === 'Resumen'
+          && !guardando
+          && !Array.isArray(estado.plataformasAnfitrion)
+          && contenedor.contains(raizPreferencias)) {
+          sondeoPlataformas = setTimeout(sondearPlataformasAnfitrion, 3000);
+        }
+      });
+  }
 
   function guardarBorrador() {
     const errorGuardado = guardarBorradorPreferencias(sesion, preferencias);
@@ -210,6 +263,14 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     const tipo = preferencias.tipo === 'movie' ? 'Películas' : 'Series';
     const duracion = DURACIONES[preferencias.tipo]
       .find((opcion) => opcion.valor === preferencias.duracionMax)?.texto ?? 'Sin seleccionar';
+    const plataformasResumen = esAnfitrion
+      ? preferencias.plataformas
+      : estado.plataformasAnfitrion ?? null;
+    const plataformasTexto = plataformasResumen === null
+      ? ['Pendientes de elección del anfitrión']
+      : plataformasResumen.length > 0
+        ? plataformasResumen.map((id) => nombres.plataformas[id] ?? `Plataforma ${id}`)
+        : ['Sin filtro'];
     const titulo = document.createElement('h2');
     titulo.id = 'titulo-paso';
     titulo.tabIndex = -1;
@@ -219,9 +280,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       ['Géneros incluidos', preferencias.generos.map((id) => nombres.generos[id] ?? `Género ${id}`)],
       ['Géneros excluidos', preferencias.generosExcluidos.map((id) => nombres.generos[id] ?? `Género ${id}`)],
       ['Duración', [duracion]],
-      ['Plataformas', preferencias.plataformas.length > 0
-        ? preferencias.plataformas.map((id) => nombres.plataformas[id] ?? `Plataforma ${id}`)
-        : ['Sin filtro']],
+      [esAnfitrion ? 'Plataformas' : 'Plataformas (anfitrión)', plataformasTexto],
     ];
 
     const lista = document.createElement('dl');
@@ -243,32 +302,38 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       }
       lista.append(term, descripcion);
     }
-    contenido.replaceChildren(
-      titulo,
-      lista
-    );
+    if (esAnfitrion) {
+      contenido.replaceChildren(titulo, lista);
+    } else {
+      const notaPlataformas = document.createElement('p');
+      notaPlataformas.className = 'detalle';
+      notaPlataformas.textContent = 'El anfitrión elige las plataformas que se aplicarán a la partida.';
+      contenido.replaceChildren(titulo, lista, notaPlataformas);
+    }
   }
 
   function dibujarPaso({ conservarFoco = true } = {}) {
     const focoAnterior = conservarFoco ? document.activeElement?.dataset.focusKey : null;
     const posicionesScroll = [...contenido.querySelectorAll('.lista')].map((lista) => lista.scrollTop);
-    contadorPaso.textContent = `Paso ${paso + 1} de ${PASOS.length} · ${PASOS[paso]}`;
+    const esResumen = pasos[paso] === 'Resumen';
+    const esPasoPlataformas = pasos[paso] === 'Plataformas';
+    contadorPaso.textContent = `Paso ${paso + 1} de ${pasos.length} · ${pasos[paso]}`;
     progreso.value = paso + 1;
     error.textContent = mensajeError;
     error.hidden = !mensajeError;
     controles.classList.toggle('sin-volver', paso === 0);
-    controles.classList.toggle('resumen', paso === PASOS.length - 1);
+    controles.classList.toggle('resumen', esResumen);
     volver.hidden = paso === 0 || guardando || cargando;
-    cambiar.hidden = paso !== PASOS.length - 1 || guardando || cargando;
+    cambiar.hidden = !esResumen || guardando || cargando;
     continuar.disabled = guardando
       || cargando
       || (paso === 0 && !preferencias.tipo)
       || (paso === 1 && preferencias.generos.length === 0)
       || (paso === 3 && preferencias.duracionMax === null)
-      || (paso === 4 && opcionesPlataformas.length > 0 && preferencias.plataformas.length === 0);
+      || (esPasoPlataformas && opcionesPlataformas.length > 0 && preferencias.plataformas.length === 0);
     if (guardando) continuar.textContent = 'Guardando preferencias…';
     else if (cargando) continuar.textContent = 'Cargando opciones…';
-    else if (paso === PASOS.length - 1) {
+    else if (esResumen) {
       continuar.textContent = `Buscar ${preferencias.tipo === 'movie' ? 'películas' : 'series'}`;
     } else if (paso === 0 && mensajeError && !tipoOpcionesCargadas) {
       continuar.textContent = 'Reintentar';
@@ -282,10 +347,12 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     else if (paso === 1) dibujarContenidoGeneros();
     else if (paso === 2) dibujarContenidoExclusion();
     else if (paso === 3) dibujarContenidoDuracion();
-    else if (paso === 4) dibujarContenidoPlataformas();
+    else if (esPasoPlataformas) dibujarContenidoPlataformas();
     else dibujarResumen();
-    if (paso === PASOS.length - 1) {
-      ayuda.textContent = 'Ya tenéis la búsqueda preparada. Si queréis, podéis editar vuestras preferencias.';
+    if (esResumen) {
+      ayuda.textContent = esAnfitrion
+        ? 'Ya tenéis la búsqueda preparada. Si queréis, podéis editar vuestras preferencias.'
+        : 'Revisad las plataformas elegidas por el anfitrión antes de continuar.';
     }
 
     if (mensajeError && paso === 0 && !preferencias.tipo) continuar.disabled = true;
@@ -414,10 +481,10 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
     const titulo = document.createElement('h2');
     titulo.id = 'titulo-paso';
     titulo.tabIndex = -1;
-    titulo.textContent = '¿En qué plataformas podéis verla?';
+    titulo.textContent = '¿Qué plataformas compartís?';
     const descripcion = document.createElement('p');
     descripcion.className = 'detalle';
-    descripcion.textContent = 'Seleccionad las plataformas a las que tenéis acceso.';
+    descripcion.textContent = 'Elegid solo los servicios a los que ambos tenéis acceso.';
     if (opcionesPlataformas.length === 0) {
       descripcion.textContent = 'TMDB no devuelve plataformas disponibles para este contenido en España. La búsqueda continuará sin filtro de plataforma.';
       contenido.replaceChildren(titulo, descripcion);
@@ -526,22 +593,26 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
       mensajeError = 'Seleccionad una duración para continuar.';
       dibujarPaso();
       return;
-    } else if (paso === 4 && opcionesPlataformas.length > 0 && preferencias.plataformas.length === 0) {
+    } else if (pasos[paso] === 'Plataformas'
+      && opcionesPlataformas.length > 0
+      && preferencias.plataformas.length === 0) {
       mensajeError = 'Seleccionad al menos una plataforma para continuar.';
       dibujarPaso();
       return;
     }
 
-    if (paso === PASOS.length - 1) {
+    if (pasos[paso] === 'Resumen') {
       await enviarPreferencias();
       return;
     }
     paso++;
     dibujarPaso({ conservarFoco: false });
     contenido.querySelector('#titulo-paso')?.focus();
+    sondearPlataformasAnfitrion();
   }
 
   async function enviarPreferencias() {
+    cancelarSondeoPlataformas();
     guardando = true;
     mensajeError = '';
     dibujarPaso({ conservarFoco: false });
@@ -569,7 +640,8 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
 
   volver.addEventListener('click', () => {
     if (guardando || cargando) return;
-    if (paso === PASOS.length - 1) {
+    cancelarSondeoPlataformas();
+    if (pasos[paso] === 'Resumen') {
       paso--;
     } else if (paso > 0) {
       paso--;
@@ -581,6 +653,7 @@ export function pantallaPreferencias(contenedor, estado, alCambiar) {
 
   cambiar.addEventListener('click', () => {
     if (guardando || cargando) return;
+    cancelarSondeoPlataformas();
     paso = 0;
     mensajeError = '';
     dibujarPaso({ conservarFoco: false });
