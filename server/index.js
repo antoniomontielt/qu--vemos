@@ -69,10 +69,14 @@ app.get('/api/generos', async (req, res) => {
 app.get('/api/plataformas', async (req, res) => {
     const tipo = req.query.tipo === 'tv' ? 'tv' : 'movie';
     try {
-        const datos = await tmdbGet(`/watch/providers/${tipo}`, {watch_region: 'ES'});
+        const datos = await tmdbGet(`/watch/providers/${tipo}`, {
+            watch_region: 'ES',
+            language: 'es-ES',
+        });
         const diagnostico = {
             tipo,
             region: 'ES',
+            language: 'es-ES',
             cantidad: datos.results.length,
             commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
         };
