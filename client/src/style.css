@@ -161,7 +161,14 @@ label { display: flex; align-items: center; gap: 8px; }
 .progreso-etapas .actual { color: var(--texto); font-weight: 700; }
 .progreso-etapas .actual .numero-etapa { background: var(--acento); }
 
-.inicio { padding-top: clamp(24px, 7vh, 60px); }
+.inicio {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: clamp(24px, 7vh, 60px);
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
 .inicio-hero { display: grid; gap: 12px; text-align: center; }
 .inicio-logo {
   justify-self: center;
@@ -211,6 +218,31 @@ label { display: flex; align-items: center; gap: 8px; }
 .entrada-codigo input { min-width: 0; letter-spacing: 0.12em; }
 .entrada-codigo button { padding: 12px 16px; }
 .form-unirse small { color: var(--apagado); line-height: 1.4; }
+.pie-inicio {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid rgb(73 44 103 / 55%);
+  color: var(--apagado);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.pie-inicio p { margin: 0; }
+.pie-inicio strong { color: var(--texto); }
+.enlaces-inicio {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+}
+.enlaces-inicio a {
+  color: var(--texto);
+  text-decoration-color: var(--violeta);
+  text-underline-offset: 3px;
+}
+.enlaces-inicio a:hover { color: var(--cian); }
 
 .estado-voto, .estado-envio {
   margin: 0;

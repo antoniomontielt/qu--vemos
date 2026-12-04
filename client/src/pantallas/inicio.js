@@ -31,6 +31,14 @@ export function pantallaInicio(contenedor, alCambiar) {
         <small id="ayuda-codigo">Introduce el código de 6 caracteres que te ha compartido tu pareja.</small>
       </form>
       <p id="error" role="alert" hidden></p>
+      <footer class="pie-inicio">
+        <p>Desarrollado por <strong>Antonio Montiel</strong></p>
+        <nav class="enlaces-inicio" aria-label="Enlaces del proyecto">
+          <a href="https://github.com/antoniomontielt/qu--vemos" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://antoniomontiel.vercel.app/" target="_blank" rel="noopener noreferrer">Portfolio</a>
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">API de TMDB</a>
+        </nav>
+      </footer>
     </main>
   `;
 
