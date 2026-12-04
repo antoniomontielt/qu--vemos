@@ -24,6 +24,7 @@ import {
 import { autenticar } from './auth.js';
 import { buscarTitulos } from "./catalogo.js";
 import { programarLimpieza } from "./limpieza.js";
+import { filtrarProveedoresPorRegion } from './plataformas.js';
 
 const app = express();
 const origenesPermitidos = new Set(
@@ -73,22 +74,22 @@ app.get('/api/plataformas', async (req, res) => {
             watch_region: 'ES',
             language: 'es-ES',
         });
-        const diagnostico = {
-            tipo,
-            region: 'ES',
-            language: 'es-ES',
-            cantidad: datos.results.length,
-            commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
-        };
-        if (datos.results.length === 0) {
-            console.warn('[TMDB] Respuesta sin plataformas', {
-                ...diagnostico,
-                respuestaTMDB: datos,
+        let proveedores = datos.results;
+        if (proveedores.length === 0) {
+            const datosGlobales = await tmdbGet(`/watch/providers/${tipo}`, {
+                language: 'es-ES',
             });
-        } else {
-            console.info('[TMDB] Plataformas obtenidas', diagnostico);
+            proveedores = filtrarProveedoresPorRegion(datosGlobales.results, 'ES');
+            console.warn('[TMDB] Fallback de proveedores por prioridad regional', {
+                tipo,
+                region: 'ES',
+                regionales: datos.results.length,
+                globales: datosGlobales.results.length,
+                filtradas: proveedores.length,
+                commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
+            });
         }
-        const plataformas = datos.results.map((p) => ({
+        const plataformas = proveedores.map((p) => ({
             id: p.provider_id,
             nombre: p.provider_name,
         }));
